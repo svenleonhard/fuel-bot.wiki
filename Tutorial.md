@@ -248,8 +248,70 @@ The previously created data class is imported too and stored in a constant. Each
     }
     ```
 ### Modify index.js
-The index file now needs to be modified to use the dialog sequence within the bot.
+The index file now needs to be modified to use the dialog sequence within the bot. Just replace the old code with this new code here.
 
+    ```javascript
+
+    const restify = require('restify');
+    const path = require('path');
+
+    // Import required bot services.
+    // See https://aka.ms/bot-services to learn more about the different parts of a bot.
+    const { BotFrameworkAdapter, ConversationState, MemoryStorage, UserState } = require('botbuilder');
+
+    // Import our custom bot class that provides a turn handling function.
+    const { DialogBot } = require('./bots/dialogBot');
+    const { FuelDialog } = require('./dialogs/fuelDialog');
+
+
+    // Create HTTP server
+    const server = restify.createServer();
+    server.listen(process.env.port || process.env.PORT || 3978, () => {
+        console.log(`\n${ server.name } listening to ${ server.url }`);
+    });
+
+    // Create adapter.
+    // See https://aka.ms/about-bot-adapter to learn more about .bot file its use and bot configuration.
+    const adapter = new BotFrameworkAdapter({
+        appId: process.env.microsoftAppID,
+        appPassword: process.env.microsoftAppPassword
+    });
+
+    // Catch-all for errors.
+    adapter.onTurnError = async (context, error) => {
+        // This check writes out errors to console log .vs. app insights.
+        console.error(`\n [onTurnError]: ${ error }`);
+        // Send a message to the user
+        await context.sendActivity(`Oops. Something went wrong!`);
+            // Clear out state
+            await conversationState.delete(context);
+    };
+
+    // Define the state store for your bot.
+    // See https://aka.ms/about-bot-state to learn more about using MemoryStorage.
+    // A bot requires a state storage system to persist the dialog and user state between messages.
+    const memoryStorage = new MemoryStorage();
+
+    // Create conversation state with in-memory storage provider.
+    const conversationState = new ConversationState(memoryStorage);
+    const userState = new UserState(memoryStorage);
+ 
+    // Pass in a logger to the bot. For this sample, the logger is the console, but alternatives such as Application 
+    Insights and Event Hub exist for storing the logs of the bot.
+    const logger = console;
+
+    // Create the main dialog.
+    const dialog = new FuelDialog(userState, logger);
+    const bot = new DialogBot(conversationState, userState, dialog, logger);
+
+    // Listen for incoming requests.
+    server.post('/api/messages', (req, res) => {
+        adapter.processActivity(req, res, async (context) => {
+        // Route the message to the bot's main handler.
+        await bot.run(context);
+        });
+    });
+    ```
 ### First test
 Now you can run a first test. Therefore you need to open a terminal in your bot root directory. Execute the command `npm start`. If your bot is listening on port 3978, everything works correct and you can double click on `fuel-bot.bot`file. Microsoft Bot Framework Emulator should open. Now you can go through the dialog. Answer the questions of the bot until your receive the "empty" message. In case of an error you will find more information on the terminal.
 
@@ -283,7 +345,68 @@ Now you can run a first test. Therefore you need to open a terminal in your bot 
 - Create a new folder called `answer-builder` in your root direcoty
 - Open terminal within this new folder and excute `npm init`
 - You will be asked a few questions, answer them as the following:
- 1. 
+    ```bash
+    package name: (answer-builder)
+    version: (1.0.0)
+    description: answer builder
+    entry point: (index.js)
+    test command: echo no tests yet
+    git repository: -
+    keywords: -
+    author: .
+    license: (ISC)
+- Create a file called `builder.js`
+- The file should contain a class `AnswerBuilder` with a method `fourMostCheapestStations`. The method returns an answer sentence according to the paramters of the method. In this case the fuel options of the user.
+    ```javascript
+    const mostCheapestPhrase = "Here are the top four gas station with the most cheapest price for ";
 
+    class AnswerBuilder{
 
+      fourMostCheapestStations(stationList,type,city){
 
+        let stationListing = "\n";
+
+        stationList.forEach(station => {
+            stationListing += station.name;
+            stationListing += ", ";
+            stationListing += station.street;
+            stationListing += " ";
+            stationListing += station.houseNumber;
+            stationListing += ":\n";
+            stationListing += "Price: ";
+            stationListing += station.price;
+            stationListing += "€\n";         
+        });
+
+        return mostCheapestPhrase + type + " in " + this._capitalizeFirstLetter(city) + ":" + stationListing;
+
+    }
+
+       _capitalizeFirstLetter(word)
+       {
+           return word.charAt(0).toUpperCase() + word.slice(1)
+       }
+
+    }
+
+    exports.AnswerBuilder = AnswerBuilder;
+    ```
+- Create a file called `index.js`. The index is responssible for the export of `AnwerBuilder`.
+    ```javascript
+    const { AnswerBuilder } = require("./builder");
+
+    exports.AnswerBuilder = AnswerBuilder;
+    ```
+- Import `AnwerBuilder` at the declaration section of `fuelDialog.js`.
+    ```javascript
+    const { AnswerBuilder } = require("../answer-builder");
+    const answerBuilder = new AnswerBuilder();
+    ```
+- Call `fourMostCheapestStations` after receiving the result of the fuel API. Write the message into a constant called `answer` and replace the old paramter "empty" of the `sendActivity` method.
+    ```javascript
+    const answer = answerBuilder.fourMostCheapestStations(fuelApiResult, userFuelInformation.fuelType, userFuelInformation.city);
+
+    await step.context.sendActivity(answer);
+    ```
+### Finished
+Now your bot should work and send the cheapest gasoline prices. To start the bot use `npm start` and open `fuel-bot.bot` file in Microsoft Bot Framework Emulator. 
