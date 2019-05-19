@@ -273,6 +273,17 @@ Now you can run a first test. Therefore you need to open a terminal in your bot 
     const { FuelApi } = require("../fuel-api");
     const fuelApi = new FuelApi(apiKeys);
     ```
+- Call the `getCheapestGasStation` method of the `fuel-api` within `summaryStep` method. The statement needs to be placed above `sendActivity` which still sends an "empty".
+    ```javascript
+    const fuelApiResult = await fuelApi.getCheapestGasStation(userFuelInformation.city, userFuelInformation.fuelType.toLowerCase(), userFuelInformation.distance);
+    ```
+- Now repeat the steps of First test. If you get the "empty" message everything works fine.
+
+### Implement an answer builder
+- Create a new folder called `answer-builder` in your root direcoty
+- Open terminal within this new folder and excute `npm init`
+- You will be asked a few questions, answer them as the following:
+ 1. 
 
 
 
