@@ -24,6 +24,7 @@ This example bot will help users to find the cheapest gas station in a certain r
 Create a new file called `userFuelInformation.js` within the root directory of your bot.
 A class called `UserFuelInformation` will be used to represent the information collected during the dialog sequence. It contains data about the gasoline type, the selected city and the desired radius.
 
+    ```javascript
     class UserFuelInformation {
       constructor(fuelType, city, distance) {
         this.fuelType = fuelType;
@@ -31,19 +32,67 @@ A class called `UserFuelInformation` will be used to represent the information c
         this.distance = distance;
       }
     }
-
+    
     module.exports.UserFuelInformation = UserFuelInformation;
-   
+    ```
 ### Create management class for dialog bot
 - Create a new folder called `bots` in your root direcoty
 - Create a new file `dialogBot.js` within this new folder
-- The file will contain a `DialogBot` class inherited from `ActivityHandle`. The main task is to forward the activities of the user to the dialog.
+- The file will contain a `DialogBot` class inherited from `ActivityHandler`. The main task is to forward the activities of the user to the dialog. Additionally logs are generated here to simplify maintainance.
 
+    ```javascript
+    const { ActivityHandler } = require('botbuilder');
+
+    class DialogBot extends ActivityHandler {
+        /**
+         *
+         * @param {ConversationState} conversationState
+         * @param {UserState} userState
+         * @param {Dialog} dialog
+         * @param {any} logger object for logging events, defaults to console if none is provided
+         */
+        constructor(conversationState, userState, dialog, logger) {
+            super();
+            if (!conversationState) throw new Error('[DialogBot]: Missing parameter. conversationState is required');
+            if (!userState) throw new Error('[DialogBot]: Missing parameter. userState is required');
+            if (!dialog) throw new Error('[DialogBot]: Missing parameter. dialog is required');
+            if (!logger) {
+                logger = console;
+                logger.log('[DialogBot]: logger not passed in, defaulting to console');
+            }
+
+            this.conversationState = conversationState;
+            this.userState = userState;
+            this.dialog = dialog;
+            this.logger = logger;
+            this.dialogState = this.conversationState.createProperty('DialogState');
+
+            this.onMessage(async (context, next) => {
+                this.logger.log('Running dialog with Message Activity.');
+                this.logger.log(this.dialogState);
+                this.logger.log(context);  
+                // Run the Dialog with the new message Activity.
+                await this.dialog.run(context, this.dialogState);
+
+                await next();
+            });
+
+            this.onDialog(async (context, next) => {
+                // Save any state changes. The load happened during the execution of the Dialog.
+                await this.conversationState.saveChanges(context, false);
+                await this.userState.saveChanges(context, false);
+                await next();
+            });
+        }
+    }
+
+    module.exports.DialogBot = DialogBot;
+    ```
 ### Add fuel dialog class
 - Create a new folder called `dialogs` in your root direcoty
 - Create a new file `fuelDialog.js` within this new folder
 - This class will contain the main code for the dialog sequence
-- Some elements have to be imported from the `botbuilder-dialog` module. These include prompts of various types and the construct of the waterfall dialog.
+- Some elements have to be imported from the `botbuilder-dialogs` module. These include prompts of various types and the construct of the waterfall dialog.
 The previously created data class is imported too and stored in a constant. Each prompt gets its own constant.
 
     ```javascript
@@ -95,6 +144,114 @@ The previously created data class is imported too and stored in a constant. Each
         }
     }
     ```
+- Implement `run `method (within FuelDialog). This method is the entry point for every message a user sends.
+    ```javascript
+        /**
+         * The run method handles the incoming activity (in the form of a TurnContext) and passes it through the dialog system.
+         * If no dialog is active, it will start the default dialog.
+         * @param {*} turnContext
+         * @param {*} accessor
+         */
+        async run(turnContext, accessor) {
+            const dialogSet = new DialogSet(accessor);
+            dialogSet.add(this);
+
+            const dialogContext = await dialogSet.createContext(turnContext);
+            const results = await dialogContext.continueDialog();
+            if (results.status === DialogTurnStatus.empty) {
+            await dialogContext.beginDialog(this.id);
+            }
+        }
+    ```
+- Implement `fuelTypeStep` method. It is the first step of the dialog sequence. At first the user will be asked for the type of fuel. Therefore three buttons for E5, E10 and Diesel should be displayed.
+    ```javascript
+    async fuelTypeStep(step) {
+            // WaterfallStep always finishes with the end of the Waterfall or with another dialog; here it is a Prompt Dialog.
+            // Running a prompt here means the next WaterfallStep will be run when the users response is received.
+            return await step.prompt(CHOICE_PROMPT, {
+                prompt: 'Please enter fuel type',
+                choices: ChoiceFactory.toChoices(['E5', 'E10', 'Diesel'])
+            });
+        }
+    ```
+- Implement `cityStep` method. Before asking the user for his location, the value from the step before has to be stored to hold the information.
+    ```javascript
+    async cityStep(step) {
+        step.values.fuelType = step.result.value;
+        return await step.prompt(NAME_PROMPT, `Where are you right now?`);
+    }
+    ```
+- Implement `cityConfirmStep` method. The user will be asked if a certain maximum distance is desired. The decision can be made via a `Yes` or a `No` button. 
+    ```javascript
+        async cityConfirmStep(step) {
+            step.values.city = step.result;
+  
+            // WaterfallStep always finishes with the end of the Waterfall or with another dialog; here it is a Prompt Dialog.
+            return await step.prompt(CONFIRM_PROMPT, 'Do you want to specify a maximum distance?', ['Yes', 'No']);
+        }
+    ```
+- Implement `maximumDistanceStep `method. If a user decided to define its custom maximum distance, the bot should ask for this distance and pass the value. If the user clicks `No`a negative value will be passed.
+    ```javascript
+    async maximumDistanceStep(step) {
+        if (step.result) {
+            // User said "yes" so we will be prompting for the maximum distance.
+            // WaterfallStep always finishes with the end of the Waterfall or with another dialog, here it is a Prompt Dialog.
+            const promptOptions = { prompt: 'What is your maximum distance', retryPrompt: 'The value entered must be greater than 0 and less than 150.' };
+
+            return await step.prompt(NUMBER_PROMPT, promptOptions);
+        } else {
+            // User said "no" so we will skip the next step. Give -1 as the maximum distance.
+            return await step.next(-1);
+        }
+    }
+    ```
+- Implement `summaryStep` method. This is the last step in our dialog sequence. An object of the data class `UserFuelInformation` will be filled with the information of the user. The maximum distance will be set to 10 if the user decided not to pass a custom value. A reply message with an evaluation can then be sent after this procedure. Now we  temporarily answer with an "empty". In case of an error the sequence is aborted and the user is informed accordingly.
+    ```javascript
+    async summaryStep(step) {
+
+        if (step.result) {
+            step.values.distance = step.result;
+
+            // Get the current profile object from user state.
+            const userFuelInformation = await this.userFuelInformation.get(step.context, new UserFuelInformation());
+
+            userFuelInformation.fuelType = step.values.fuelType;
+            userFuelInformation.city = step.values.city;
+            userFuelInformation.distance = step.values.distance;
+
+            if (userFuelInformation.distance === -1) {
+                userFuelInformation.distance = 10;
+                await step.context.sendActivity('No maximum distance given.');
+            }
+            else {
+                await step.context.sendActivity(`I have your maximum distance as ${userFuelInformation.distance} km.`);
+            }
+
+            const fuelApiResult = await fuelApi.getCheapestGasStation(userFuelInformation.city, userFuelInformation.fuelType.toLowerCase(), userFuelInformation.distance);
+            const answer = answerBuilder.fourMostCheapestStations(fuelApiResult, userFuelInformation.fuelType, userFuelInformation.city);
+
+            ; await step.context.sendActivity(answer);
+        }
+        else {
+            await step.context.sendActivity("There was someting wrong with your maximum distance. Please try again");
+        }
+
+        // WaterfallStep always finishes with the end of the Waterfall or with another dialog, here it is the end.
+        return await step.endDialog();
+    }
+    ```
+- Implement `distancePromptValidator` method. Te number prompt needs this validator to check if the number value given by the user is correct.
+    ```javascript
+         async distancePromptValidator(promptContext) {
+        // This condition is our validation rule. You can also change the value at this point.
+        return promptContext.recognized.succeeded && promptContext.recognized.value > 0 && promptContext.recognized.value < 150;
+    }
+    ```
+### Modify index.js
+The index file now needs to be modified to use the dialog sequence within the bot.
+
+### First test
+Now you can run a first test. Therefore you need to open a terminal in your bot root directory. Execute the command `npm start`. If your bot is listening on port 3978, everything works correct and you can double click on `fuel-bot.bot`file. Microsoft Bot Framework Emulator should open. Now you can go through the dialog. Answer the questions of the bot until your receive the "empty" message. In case of an error you will find more information on the terminal.
 
 ### Import fuel API
 - Copy the folder `fuel-api` from this repository into the root directory of your new empty bot
@@ -106,5 +263,16 @@ The previously created data class is imported too and stored in a constant. Each
     "fuelApi": "xxxxxxxxxxxxxxxxxxxxxxxx"
     }
     ```
+- Import the fuel API at the declaration section of `fuelDialog.js`. Furthermore the API keys of the JSON file before need to be loaded.
+    ```javascript
+    const fs = require('fs');
+
+    let rawdata = fs.readFileSync('./fuel-api/apiKeys.json');
+    let apiKeys = JSON.parse(rawdata);
+
+    const { FuelApi } = require("../fuel-api");
+    const fuelApi = new FuelApi(apiKeys);
+    ```
+
 
 
