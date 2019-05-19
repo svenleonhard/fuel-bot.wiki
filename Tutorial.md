@@ -4,6 +4,7 @@ This example bot will help users to find the cheapest gas station in a certain r
 ## Prerequisites
 - [Node.js](https://nodejs.org) version 8.5 or higher
 - [Visual Studio Code](https://visualstudio.microsoft.com/de/)
+- [Microsoft Bot Framework Emulator](https://github.com/Microsoft/BotFramework-Emulator/releases/tag/v4.4.1)
 - API Key from [Tankerkönig](https://creativecommons.tankerkoenig.de/)
 - API Key from [OpenCage](https://opencagedata.com/api)
 
