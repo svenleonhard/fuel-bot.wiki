@@ -252,7 +252,7 @@ The previously created data class is imported too and stored in a constant. Each
 ### Modify index.js
 The index file now needs to be modified to use the dialog sequence within the bot. Just replace the old code with this new code here.
 
-    ```javascript
+
 
     const restify = require('restify');
     const path = require('path');
@@ -313,7 +313,7 @@ The index file now needs to be modified to use the dialog sequence within the bo
         await bot.run(context);
         });
     });
-    ```
+
 ### First test
 Now you can run a first test. Therefore you need to open a terminal in your bot root directory. Execute the command `npm start`. If your bot is listening on port 3978, everything works correct and you can double click on `fuel-bot.bot`file. Microsoft Bot Framework Emulator should open. Now you can go through the dialog. Answer the questions of the bot until your receive the "empty" message. In case of an error you will find more information on the terminal.
 
