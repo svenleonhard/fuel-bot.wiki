@@ -19,6 +19,10 @@ This example bot will help users to find the cheapest gas station in a certain r
     ```bash
    yo botbuilder
     ```
+- Install `botbuilder-dialogs` package within root directory of yor bot
+    ```bash
+   npm install botbuilder-dialogs
+    ```
 - Delete `bot.js`file
 
 ### Create a data class for user information
@@ -144,6 +148,7 @@ The previously created data class is imported too and stored in a constant. Each
             this.initialDialogId = WATERFALL_DIALOG;
         }
     }
+    module.exports.FuelDialog = FuelDialog;
     ```
 - Implement `run `method (within FuelDialog). This method is the entry point for every message a user sends.
     ```javascript
