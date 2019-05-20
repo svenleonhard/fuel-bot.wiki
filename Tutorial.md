@@ -298,7 +298,7 @@ The index file now needs to be modified to use the dialog sequence within the bo
     const userState = new UserState(memoryStorage);
  
     // Pass in a logger to the bot. For this sample, the logger is the console, but alternatives such as Application 
-    Insights and Event Hub exist for storing the logs of the bot.
+    // Insights and Event Hub exist for storing the logs of the bot.
     const logger = console;
 
     // Create the main dialog.
