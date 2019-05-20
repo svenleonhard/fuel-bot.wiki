@@ -29,7 +29,6 @@ This example bot will help users to find the cheapest gas station in a certain r
 Create a new file called `userFuelInformation.js` within the root directory of your bot.
 A class called `UserFuelInformation` will be used to represent the information collected during the dialog sequence. It contains data about the gasoline type, the selected city and the desired radius.
 
-    ```
     class UserFuelInformation {
       constructor(fuelType, city, distance) {
         this.fuelType = fuelType;
@@ -39,7 +38,7 @@ A class called `UserFuelInformation` will be used to represent the information c
     }
     
     module.exports.UserFuelInformation = UserFuelInformation;
-    ```
+
 ### Create management class for dialog bot
 - Create a new folder called `bots` in your root direcoty
 - Create a new file `dialogBot.js` within this new folder
