@@ -10,7 +10,7 @@ This example bot will help users to find the cheapest gas station in a certain r
 
 ## Step by step instruction
 ### Create a basic bot
-- Create a new folder in which the bot should be placed (e.g. fuel-api)
+- Create a new folder in which the bot should be placed (e.g. fuel-bot)
 - Install Yeoman, a tool that can be used to generate a microsoft bot automatically
     ```bash
     npm install -g yo generator-botbuilder
