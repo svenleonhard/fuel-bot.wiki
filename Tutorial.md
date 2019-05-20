@@ -233,10 +233,7 @@ The previously created data class is imported too and stored in a constant. Each
                 await step.context.sendActivity(`I have your maximum distance as ${userFuelInformation.distance} km.`);
             }
 
-            const fuelApiResult = await fuelApi.getCheapestGasStation(userFuelInformation.city, userFuelInformation.fuelType.toLowerCase(), userFuelInformation.distance);
-            const answer = answerBuilder.fourMostCheapestStations(fuelApiResult, userFuelInformation.fuelType, userFuelInformation.city);
-
-            ; await step.context.sendActivity(answer);
+            await step.context.sendActivity("empty");
         }
         else {
             await step.context.sendActivity("There was someting wrong with your maximum distance. Please try again");
